@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Week builder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..700&display=swap">
+<style>
+:root{--bg:#e8ecf3;--sheet:#fff;--ink:#17213a;--soft:#5a6480;--line:#d5dbe8;--blue:#2247d6;--red:#c8102e;--hour:64px}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 "Readex Pro",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:340px minmax(0,1fr);height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+
+aside{display:flex;flex-direction:column;min-height:0;background:var(--sheet);border-right:1px solid var(--line)}
+aside.drop{box-shadow:inset 0 0 0 3px var(--red)}
+.find{padding:14px;border-bottom:1px solid var(--line)}
+.find input{width:100%;padding:9px 12px;border:1.5px solid var(--ink);border-radius:6px}
+#list{overflow:auto;flex:1;padding:4px 14px 40px}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;gap:8px;align-items:center;padding:10px 0;cursor:pointer;font-weight:500}
+summary .name{flex:1;text-align:start}
+summary small{color:var(--soft);font-weight:300}
+.dot{width:14px;height:14px;border-radius:3px;background:var(--c);border:1px solid var(--ink)}
+.sec{border:1px solid var(--line);border-inline-start:6px solid var(--c,var(--line));border-radius:4px;padding:7px 10px;margin-bottom:8px;cursor:grab;user-select:none}
+.sec:hover{border-color:var(--ink);border-inline-start-color:var(--c,var(--line))}
+.sec.on{background:var(--c);border-color:var(--ink)}
+.sec b{font-weight:600}
+.sec .meta{color:var(--soft);font-size:12.5px}
+.sec.on .meta{color:var(--ink)}
+.sec .warn{color:var(--red);font-size:12.5px;font-weight:500}
+
+main{overflow:auto;padding:18px 22px 32px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+h1{white-space:nowrap;font-size:28px;font-weight:700;letter-spacing:-.01em;flex:1}
+#sum{font-weight:500}
+.btn{background:var(--sheet);border:1.5px solid var(--ink);border-radius:6px;padding:5px 12px}
+#alerts{background:var(--red);color:#fff;border-radius:6px;padding:10px 14px;margin-bottom:12px}
+#alerts:empty{display:none}
+#alerts div{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:4px 0}
+#alerts span{flex:1;min-width:260px}
+#alerts .btn{border:0;font-size:12.5px;color:var(--ink)}
+
+#board{min-width:640px;background:var(--sheet);border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+#board.drop{box-shadow:0 0 0 3px var(--blue)}
+.row{display:grid;grid-template-columns:52px repeat(5,minmax(0,1fr))}
+.days{border-bottom:1.5px solid var(--ink);font-weight:600}
+.days div{padding:8px;border-inline-start:1px solid var(--line)}
+.hours{position:relative}
+.hours span{position:absolute;right:8px;font-size:11.5px;color:var(--soft);translate:0 3px}
+.col{position:relative;height:calc(var(--hour)*12);border-inline-start:1px solid var(--line);
+  background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--hour))}
+.block{position:absolute;overflow:hidden;border:1.5px solid var(--ink);border-radius:4px;background:var(--c);padding:3px 6px;font-size:12px;line-height:1.3;cursor:grab}
+.block .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;padding-right:14px;text-align:start}
+.block button{position:absolute;top:1px;right:2px;border:0;background:none;font-size:16px;line-height:1;padding:2px 4px}
+.block.bad,.ghost.bad{border:2.5px solid var(--red);background:repeating-linear-gradient(135deg,transparent 0 7px,rgb(200 16 46/.28) 7px 11px),var(--c)}
+.ghost{border-style:dashed;opacity:.85;pointer-events:none;z-index:2}
+#untimed{padding:8px 12px;border-top:1px solid var(--line);color:var(--soft)}
+#untimed:empty{display:none}
+#untimed button{margin-inline-start:8px;background:var(--c);border:1px solid var(--ink);border-radius:4px;padding:2px 8px;color:var(--ink)}
+#hint{color:var(--soft);margin-top:10px}
+#toast{position:fixed;bottom:18px;left:50%;translate:-50% 0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;max-width:92vw;z-index:9}
+#toast:empty{display:none}
+
+@media(max-width:860px){
+  body{display:flex;flex-direction:column-reverse;justify-content:flex-end;height:auto}
+  aside{border:0;border-top:1px solid var(--line)}
+  #list{max-height:70vh}
+  main{padding:12px}
+}
+</style>
+</head>
+<body>
+<aside id="side" aria-label="Subjects">
+  <div class="find"><input id="q" type="search" placeholder="Search subject or teacher" aria-label="Search subject or teacher"></div>
+  <div id="list"></div>
+</aside>
+<main>
+  <header><h1>Build your week</h1><span id="sum"></span><button class="btn" id="clear">Clear week</button></header>
+  <div id="alerts" role="alert"></div>
+  <div style="overflow-x:auto;padding:3px">
+    <div id="board">
+      <div class="row days"><div></div><div>Sunday</div><div>Monday</div><div>Tuesday</div><div>Wednesday</div><div>Thursday</div></div>
+      <div class="row" id="grid"></div>
+      <div id="untimed"></div>
+    </div>
+  </div>
+  <p id="hint">Drag a section onto the week, or click it. Drag a block back to the list to remove it.</p>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const DATA=[{"s":"تعزيز الصحة والتغذية","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"م.اسلام خالد علي عليان الشامي","m":"Online","r":"","c":100},{"s":"ثقافة صحية و اسعافات اولية","n":1,"d":[0,2,4],"a":960,"b":1020,"t":"د.عبد الله فالح احمد ابو خيط","m":"Online","r":"","c":100},{"s":"ثقافة صحية و اسعافات اولية","n":2,"d":[0,2,4],"a":1020,"b":1080,"t":"د.عبد الله فالح احمد ابو خيط","m":"Online","r":"","c":100},{"s":"ثقافة صحية و اسعافات اولية","n":3,"d":[1,3],"a":1050,"b":1140,"t":"","m":"Online","r":"","c":100},{"s":"تصميم وتنظيم الحاسوب","n":1,"d":[0,2,4],"a":570,"b":630,"t":"م.اسماء بسام محمود العمارين","m":"On campus","r":"هـ 2028","c":35},{"s":"لغة عربية تطبيقية","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"م.سليمان سالم سلمان الفرعين","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":2,"d":[0,2,4],"a":1110,"b":1170,"t":"م.ظاهر محمد هزاع الزواهره","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":3,"d":[0,2,4],"a":1050,"b":1110,"t":"م.سمر محمد خليف الزيود","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":4,"d":[0,2,4],"a":810,"b":870,"t":"م.احمد مرزوق ناصر الشرعه","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":5,"d":[0,2,4],"a":990,"b":1050,"t":"م.امينه عبد المولى حمد حراحشه","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":6,"d":[1,3],"a":960,"b":1050,"t":"م.ميران احمد محمود ابو الهيجاء","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":7,"d":[0,2,4],"a":870,"b":930,"t":"م.تماضر يوسف عبد الله الحباشنه","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":8,"d":[1,3],"a":1050,"b":1140,"t":"م.حنان سعادات عبدالمجيد عوده","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":9,"d":[0,2,4],"a":810,"b":870,"t":"م.حسام حسن احمد العمري","m":"Online","r":"","c":75},{"s":"لغة عربية تطبيقية","n":10,"d":[0,2,4],"a":1050,"b":1110,"t":"م.حسام حسن احمد العمري","m":"Online","r":"","c":75},{"s":"لغة انجليزية تطبيقية","n":1,"d":[1,3],"a":960,"b":1050,"t":"م.نسرين محمد حسن ابو صوا","m":"Online","r":"","c":60},{"s":"لغة اسبانية (1)","n":1,"d":[0,2,4],"a":630,"b":690,"t":"د.محمد ضاهر عبد الحميد عبابنه","m":"Blended","r":"","c":35},{"s":"نظم قواعد بيانات متقدمة","n":1,"d":[0,2,4],"a":870,"b":930,"t":"م.رنده علي محمد عبيد الله","m":"Blended","r":"ح.ب 303","c":45},{"s":"تكنولوجيا مستودعات البيانات","n":2,"d":[0,2,4],"a":570,"b":630,"t":"د.معتز عبد العزيز علي الهامي","m":"Blended","r":"ح.ب 303","c":45},{"s":"التنقيب عن البيانات","n":1,"d":[0,2,4],"a":630,"b":690,"t":"","m":"Blended","r":"تك 101","c":45},{"s":"نظم استرجاع المعلومات","n":1,"d":[0,2,4],"a":750,"b":810,"t":"","m":"Blended","r":"تك 101","c":45},{"s":"ادارة نظم المعلومات","n":1,"d":[0,2,4],"a":810,"b":870,"t":"د.مأمون يوسف محمد عبيدات","m":"Blended","r":"تك 101","c":45},{"s":"التجارة الالكترونية","n":1,"d":[1,3],"a":780,"b":870,"t":"د.احمد منصور فواز الخصاونه","m":"On campus","r":"تك 101","c":45},{"s":"برمجة تطبيقات الانترنت المتقدمة","n":1,"d":[0,2,4],"a":750,"b":810,"t":"د.يوسف محمد احمد كيلاني","m":"Blended","r":"ح.ب 303","c":45},{"s":"برمجة تطبيقات الانترنت المتقدمة","n":2,"d":[0,2,4],"a":870,"b":930,"t":"د.يوسف محمد احمد كيلاني","m":"Blended","r":"ح.ب 205","c":45},{"s":"التدريب الميداني","n":1,"d":[],"a":0,"b":0,"t":"د.نواف فرحان فنخور الشديفات","m":"","r":"","c":18},{"s":"مشروع تطبيقي (1)","n":1,"d":[],"a":0,"b":0,"t":"د.نواف فرحان فنخور الشديفات","m":"","r":"","c":50},{"s":"مشروع تطبيقي (2)","n":1,"d":[],"a":0,"b":0,"t":"د.نواف فرحان فنخور الشديفات","m":"","r":"","c":62},{"s":"اللغة اليابانية المستوى الاول","n":1,"d":[0,2,4],"a":570,"b":630,"t":"م.حنان الوليد باش امام","m":"Blended","r":"","c":35},{"s":"التراث الثقافي في الاردن","n":1,"d":[1,3],"a":960,"b":1050,"t":"د.نرمين عبد العزيز عارف خصاونه","m":"Online","r":"","c":150},{"s":"مدخل الى علم النفس","n":1,"d":[0,2,4],"a":990,"b":1050,"t":"م.لينا زكريا محمد قاسم","m":"Online","r":"","c":15},{"s":"الاسرة وتربية الطفل","n":1,"d":[1,3],"a":960,"b":1050,"t":"م.خالد حسين يوسف العلوان","m":"Online","r":"","c":150},{"s":"الاسرة وتربية الطفل","n":2,"d":[1,3],"a":1050,"b":1140,"t":"م.خالد حسين يوسف العلوان","m":"Online","r":"","c":150},{"s":"المواطنه وحقوق الانسان","n":1,"d":[1,3],"a":1050,"b":1140,"t":"م.يوسف احمد عبده الخزاعله","m":"Online","r":"","c":150},{"s":"المواطنه وحقوق الانسان","n":2,"d":[1,3],"a":960,"b":1050,"t":"د.مروان ابراهيم صالح مقدادي","m":"Online","r":"","c":150},{"s":"فكر اسلامي","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"د.طارق اسعد حلمي الاسعد","m":"Online","r":"","c":150},{"s":"فكر اسلامي","n":2,"d":[0,2,4],"a":1110,"b":1170,"t":"د.طارق اسعد حلمي الاسعد","m":"Online","r":"","c":150},{"s":"مبادئ الفن والجمال في الأدب","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"د.ابراهيم مصطفى محمد الدهون","m":"Online","r":"","c":150},{"s":"مبادئ الفن والجمال في الأدب","n":2,"d":[1,3],"a":990,"b":1080,"t":"","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":1,"d":[0,2,4],"a":990,"b":1050,"t":"م.ديما محمد صبح كريشان","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":2,"d":[0,2,4],"a":990,"b":1050,"t":"د.محمد وهيب علي حسين","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":3,"d":[0,2,4],"a":1050,"b":1110,"t":"م.ديما محمد صبح كريشان","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":4,"d":[0,2,4],"a":1050,"b":1110,"t":"","m":"Online","r":"","c":15},{"s":"علم آثار وسياحة","n":5,"d":[0,2,4],"a":1110,"b":1170,"t":"د.محمد موسى مصطفى الخليلي","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":6,"d":[0,2,4],"a":1110,"b":1170,"t":"د.فادي عبد الله يوسف بلعاوى","m":"Online","r":"","c":150},{"s":"علم آثار وسياحة","n":7,"d":[1,3],"a":1050,"b":1140,"t":"د.مهدي عبد الكريم محسن الزعبي","m":"Online","r":"","c":150},{"s":"تربية الاخلاق والقيم الانسانية","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"د.روان خضر يوسف ابوشقرا","m":"Online","r":"","c":150},{"s":"تربية الاخلاق والقيم الانسانية","n":2,"d":[0,2,4],"a":1110,"b":1170,"t":"د.روان خضر يوسف ابوشقرا","m":"Online","r":"","c":150},{"s":"تربية حل النزاعات وقبول الآخر","n":1,"d":[0,2,4],"a":1050,"b":1110,"t":"د.فواز ياسين سلمان مسلم","m":"Online","r":"","c":150},{"s":"القضية الفلسطينية","n":1,"d":[1,3],"a":960,"b":1050,"t":"م.عنود عبد الرحمن عبد الله الحباشنه","m":"Online","r":"","c":150},{"s":"مبادئ ادارة (1)","n":1,"d":[0,2,4],"a":690,"b":750,"t":"د.عبد الغفور عبد الكريم سليم الزواهره","m":"Blended","r":"ق 212","c":40},{"s":"مبادئ ادارة (1)","n":2,"d":[0,2,4],"a":570,"b":630,"t":"د.محمد عيسى عويس الحسبان","m":"Blended","r":"ق 212","c":40},{"s":"مبادئ ادارة (1)","n":3,"d":[0,2,4],"a":690,"b":750,"t":"د.بالل معن عبد الفتاح بني ياسين","m":"Blended","r":"م.غ 115","c":40},{"s":"مبادئ ادارة (1)","n":4,"d":[0,2,4],"a":810,"b":870,"t":"د.سعد محمد فهد بني هاني","m":"Blended","r":"ق 231","c":40},{"s":"مبادئ ادارة (1)","n":5,"d":[0,2,4],"a":690,"b":750,"t":"","m":"Blended","r":"م.غ 316","c":40},{"s":"مبادئ ادارة (1)","n":6,"d":[0,2,4],"a":750,"b":810,"t":"","m":"Blended","r":"ق 231","c":40},{"s":"مبادئ اقتصاد جزئي","n":1,"d":[0,2,4],"a":870,"b":930,"t":"د.خالد ابراهيم علي بطاينه","m":"Blended","r":"م.غ 301","c":40},{"s":"مبادئ اقتصاد جزئي","n":2,"d":[0,2,4],"a":690,"b":750,"t":"د.محمد ابراهيم محمد البزيع العساف","m":"Blended","r":"","c":40},{"s":"مبادئ اقتصاد جزئي","n":4,"d":[0,2,4],"a":630,"b":690,"t":"د.محمد تيسير ارويزق بني هاني","m":"Blended","r":"","c":40},{"s":"مبادئ اقتصاد جزئي","n":7,"d":[1,3],"a":780,"b":870,"t":"م.حاتم فاعور قاسم الهنداوي","m":"Blended","r":"م.غ 309","c":40},{"s":"مبادئ اقتصاد جزئي","n":8,"d":[1,3],"a":690,"b":780,"t":"د.لؤي محمد سليمان الحساسنه","m":"Blended","r":"ق 311","c":40},{"s":"مبادئ اقتصاد جزئي","n":9,"d":[0,2,4],"a":510,"b":570,"t":"د.قصي محمد شفيق عارف طلافحه","m":"Blended","r":"ق 312","c":40},{"s":"مبادئ اقتصاد جزئي","n":10,"d":[0,2,4],"a":810,"b":870,"t":"د.خالد ابراهيم علي بطاينه","m":"Blended","r":"م.غ 301","c":40},{"s":"مبادئ مالية","n":1,"d":[0,2,4],"a":570,"b":630,"t":"م.عبله سعيد سعود تهتموني","m":"Blended","r":"ق 231","c":40},{"s":"مبادئ مالية","n":2,"d":[1,3],"a":510,"b":600,"t":"د.وصفي عارف محمد السالمات","m":"Blended","r":"م.غ 301","c":40},{"s":"مبادئ مالية","n":3,"d":[1,3],"a":690,"b":780,"t":"د.وصفي عارف محمد السالمات","m":"Blended","r":"م.غ 303","c":40},{"s":"مبادئ مالية","n":4,"d":[0,2,4],"a":810,"b":870,"t":"د.عمر عبد المنعم عبدالله البطاينه","m":"Blended","r":"ق 313","c":40},{"s":"مبادئ مالية","n":5,"d":[0,2,4],"a":690,"b":750,"t":"د.عمر عبد المنعم عبدالله البطاينه","m":"Blended","r":"","c":40},{"s":"مبادئ مالية","n":6,"d":[1,3],"a":600,"b":690,"t":"م.ماهر محمد صالح شراب","m":"Blended","r":"ق 313","c":40},{"s":"مبادئ مالية","n":7,"d":[0,2,4],"a":510,"b":570,"t":"م.عبله سعيد سعود تهتموني","m":"Blended","r":"م.غ 311","c":40},{"s":"مبادئ مالية","n":8,"d":[0,2,4],"a":750,"b":810,"t":"د.معتصم محمود فواز ابو دلو","m":"Blended","r":"ق 310","c":40},{"s":"مبادئ محاسبة (1)","n":1,"d":[1,3],"a":600,"b":690,"t":"م.سوسن اسماعيل موسى يوسف","m":"On campus","r":"ق 311","c":30},{"s":"مبادئ محاسبة (1)","n":2,"d":[1,3],"a":510,"b":600,"t":"م.سوسن اسماعيل موسى يوسف","m":"On campus","r":"م.غ 303","c":30},{"s":"مبادئ محاسبة (1)","n":3,"d":[0,2,4],"a":690,"b":750,"t":"م.محمود حمد احمد ابراهيم محمود","m":"On campus","r":"ق 127","c":30},{"s":"مبادئ محاسبة (1)","n":4,"d":[0,2,4],"a":750,"b":810,"t":"د.عصام عماد غصاب محمود","m":"On campus","r":"ق 211","c":30},{"s":"التكيف والصحة النفسية","n":1,"d":[1,3],"a":1050,"b":1140,"t":"د.فاتن عبد الرحمن حسين مهيدات","m":"Online","r":"","c":150},{"s":"مقدمة في التربية","n":1,"d":[1,3],"a":960,"b":1050,"t":"د.خالده خالد محمد زيد الكيلاني","m":"Online","r":"","c":150},{"s":"البرمجة المرئية","n":1,"d":[1,3],"a":510,"b":600,"t":"م.ايات نزار عرفه الاحمد","m":"On campus","r":"ح.ب 205","c":45},{"s":"البرمجة المرئية","n":2,"d":[1,3],"a":690,"b":780,"t":"م.ايات نزار عرفه الاحمد","m":"On campus","r":"ح.ب 205","c":45},{"s":"مختبر البرمجة المرئية","n":1,"d":[0,2],"a":510,"b":570,"t":"","m":"On campus","r":"","c":25},{"s":"مختبر البرمجة المرئية","n":2,"d":[0,2],"a":570,"b":630,"t":"","m":"On campus","r":"","c":25},{"s":"مختبر البرمجة المرئية","n":3,"d":[0,2],"a":630,"b":690,"t":"","m":"On campus","r":"","c":25},{"s":"مختبر البرمجة المرئية","n":4,"d":[1,3],"a":510,"b":570,"t":"","m":"On campus","r":"","c":25},{"s":"مختبر البرمجة المرئية","n":5,"d":[1,3],"a":600,"b":660,"t":"","m":"On campus","r":"","c":25},{"s":"مختبر البرمجة المرئية","n":6,"d":[1,3],"a":690,"b":750,"t":"","m":"On campus","r":"","c":25},{"s":"الشبكات اللاسلكية","n":1,"d":[0,2,4],"a":630,"b":690,"t":"د.نبهان محمود حامد حمادنه","m":"Blended","r":"ع 121","c":45},{"s":"الشبكات اللاسلكية","n":2,"d":[0,2,4],"a":810,"b":870,"t":"د.نبهان محمود حامد حمادنه","m":"Blended","r":"ح.ب 203","c":45},{"s":"أمن الشبكات","n":1,"d":[0,2,4],"a":810,"b":870,"t":"د.اشرف حمدان رشيد الجمال","m":"Blended","r":"م.ش 106","c":45},{"s":"نظم التشغيل","n":1,"d":[0,2,4],"a":630,"b":690,"t":"د.اشرف حمدان رشيد الجمال","m":"Blended","r":"ع 128","c":45},{"s":"نظم التشغيل","n":2,"d":[0,2,4],"a":570,"b":630,"t":"د.نانسي صالح عبد الله العجارمه","m":"Blended","r":"م.غ 310","c":45},{"s":"نظم التشغيل","n":3,"d":[0,2,4],"a":690,"b":750,"t":"د.اشرف حمدان رشيد الجمال","m":"Blended","r":"تك 202","c":45},{"s":"التربية الاعلامية","n":1,"d":[1,3],"a":1050,"b":1140,"t":"د.خالده خالد محمد زيد الكيلاني","m":"Online","r":"","c":150},{"s":"اللغة الروسية (1)","n":1,"d":[0,2,4],"a":1110,"b":1170,"t":"د.امجد محمد محمود المغيض","m":"Online","r":"","c":35},{"s":"اللغة التركية (1)","n":1,"d":[1,3],"a":960,"b":1050,"t":"hamdi akpinar.م","m":"Online","r":"","c":35},{"s":"التطوير الكينوني للبرمجيات","n":1,"d":[0,2,4],"a":630,"b":690,"t":"م.حنين خالد عبد الرحمن حجازى","m":"On campus","r":"ح.ب 312","c":45},{"s":"التطوير الكينوني للبرمجيات","n":2,"d":[0,2,4],"a":690,"b":750,"t":"م.حنين خالد عبد الرحمن حجازى","m":"On campus","r":"ح.ب 312","c":45},{"s":"تنظيم الحاسوب","n":1,"d":[0,2,4],"a":570,"b":630,"t":"م.مريم محمد سليم الزواهره","m":"On campus","r":"ح.ب 312","c":45},{"s":"تنظيم الحاسوب","n":2,"d":[0,2,4],"a":750,"b":810,"t":"م.مريم محمد سليم الزواهره","m":"On campus","r":"ح.ب 312","c":45},{"s":"تنظيم الحاسوب","n":3,"d":[0,2,4],"a":810,"b":870,"t":"م.حنين خالد عبد الرحمن حجازى","m":"On campus","r":"ح.ب 201","c":45},{"s":"ادارة مشاريع برمجية","n":1,"d":[0,2,4],"a":510,"b":570,"t":"د.خالد عبد الكريم محمود المخادمه","m":"On campus","r":"تك 302","c":45},{"s":"ادارة مشاريع برمجية","n":2,"d":[0,2,4],"a":570,"b":630,"t":"د.خالد عبد الكريم محمود المخادمه","m":"On campus","r":"تك 302","c":45},{"s":"تصميم وتنفيذ واجهة المستخدم","n":1,"d":[0,2,4],"a":690,"b":750,"t":"م.مريم محمد سليم الزواهره","m":"Blended","r":"ح.ب 205","c":45},{"s":"تصميم وتنفيذ واجهة المستخدم","n":2,"d":[0,2,4],"a":810,"b":870,"t":"م.مريم محمد سليم الزواهره","m":"Blended","r":"ح.ب 312","c":45}];
+const DAYS=['Sun','Mon','Tue','Wed','Thu'], START=8*60;
+const COLORS=['#ffe45c','#8ef0b5','#9fdcff','#ffb3d1','#d4bfff','#ffc48a','#d8f36a','#93ede6','#f2b8ff','#b9c8ff'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const bdi=s=>`<bdi>${esc(s)}</bdi>`;
+
+const subjects=[...new Set(DATA.map(x=>x.s))];
+DATA.forEach(x=>x.id=x.s+'|'+x.n);
+const byId=new Map(DATA.map(x=>[x.id,x]));
+
+const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+// credit hours: projects and labs are 1, everything else 3
+const credits=x=>/^(مشروع|مختبر)/.test(x.s)?1:3;
+const when=x=>x.d.length?`${x.d.map(d=>DAYS[d]).join(' ')} ${hm(x.a)}–${hm(x.b)}`:'No fixed time';
+const sharedDays=(x,y)=>x.d.filter(d=>y.d.includes(d));
+// back-to-back classes are not a clash
+const clash=(x,y)=>sharedDays(x,y).length>0&&x.a<y.b&&y.a<x.b;
+console.assert(clash({d:[0],a:60,b:120},{d:[0],a:90,b:150})&&!clash({d:[0],a:60,b:120},{d:[0],a:120,b:180})&&!clash({d:[0],a:60,b:120},{d:[1],a:60,b:120}),'clash() is broken');
+
+let picks=[];
+try{picks=JSON.parse(localStorage.getItem('week-picks')||'[]').map(id=>byId.get(id)).filter(Boolean)}catch{}
+// other picks this section would collide with; another section of the same subject gets replaced, so it doesn't count
+const hits=x=>picks.filter(p=>p.s!==x.s&&clash(p,x));
+
+// picked subjects each get their own highlighter; a swapped section keeps its subject's colour
+const colorFor=x=>picks.find(p=>p.s===x.s&&p.color)?.color||COLORS.find(c=>!picks.some(p=>p.color===c))||COLORS[picks.length%COLORS.length];
+picks.forEach(p=>p.color=colorFor(p));
+
+let toastTimer;
+function toast(msg){$('#toast').innerHTML=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',4500)}
+
+function add(id){
+  const x=byId.get(id); if(!x||picks.includes(x))return;
+  const old=picks.find(p=>p.s===x.s), bad=hits(x);
+  x.color=colorFor(x);
+  picks=picks.filter(p=>p.s!==x.s).concat(x);
+  if(bad.length)toast(`Time clash: ${bdi(x.s)} overlaps ${bad.map(p=>bdi(p.s)).join(', ')}`);
+  else if(old)toast(`Swapped ${bdi(x.s)} from section ${old.n} to ${x.n}`);
+  render();
+}
+function remove(id){const x=byId.get(id);picks=picks.filter(p=>p!==x);delete x.color;render()}
+
+function place(x){return `top:calc(var(--hour)*${(x.a-START)/60});height:calc(var(--hour)*${(x.b-x.a)/60})`}
+
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const open=new Set([...document.querySelectorAll('details[open]')].map(d=>d.dataset.s));
+  const focused=document.activeElement?.dataset.id, top=$('#list').scrollTop;
+  $('#list').innerHTML=subjects.map(s=>{
+    const secs=DATA.filter(x=>x.s===s&&(!q||(x.s+' '+x.t).toLowerCase().includes(q)));
+    if(!secs.length)return '';
+    const picked=picks.find(p=>p.s===s);
+    return `<details data-s="${esc(s)}" ${q||open.has(s)?'open':''} ${picked?`style="--c:${picked.color}"`:''}>
+      <summary>${picked?'<span class="dot"></span>':''}<span class="name">${bdi(s)}</span><small>${credits(secs[0])} h, ${picked?'section '+picked.n:secs.length>1?secs.length+' sections':'1 section'}</small></summary>
+      ${secs.map(x=>{const on=picks.includes(x), bad=hits(x);return `
+      <div class="sec${on?' on':''}" draggable="true" tabindex="0" role="button" aria-pressed="${on}" data-id="${esc(x.id)}">
+        <b>Section ${x.n}${on?' ✓':''}</b> ${when(x)}
+        <div class="meta">${x.t?bdi(x.t):'Teacher not listed'}</div>
+        <div class="meta">${x.m||'Place not set'}${x.r?' '+bdi(x.r):''}, max ${x.c}</div>
+        ${bad.length?`<div class="warn">Clashes with ${bad.map(p=>bdi(p.s)).join(', ')}</div>`:''}
+      </div>`}).join('')}
+    </details>`;
+  }).join('')||'<p style="padding:14px 0">Nothing matches. Try part of the subject or teacher name.</p>';
+  $('#list').scrollTop=top;
+  if(focused)$(`#list [data-id="${CSS.escape(focused)}"]`)?.focus();
+}
+
+function render(){
+  try{localStorage.setItem('week-picks',JSON.stringify(picks.map(p=>p.id)))}catch{}
+  renderList();
+  const cols=DAYS.map((_,d)=>{
+    const day=picks.filter(p=>p.d.includes(d)).sort((a,b)=>a.a-b.a);
+    // group overlapping blocks, then split each group into side-by-side lanes
+    const groups=[];let end=0;
+    for(const p of day){if(p.a>=end)groups.push([]);groups.at(-1).push(p);end=Math.max(end,p.b)}
+    return `<div class="col">${groups.map(g=>{
+      const lanes=[];
+      const lane=g.map(p=>{let i=lanes.findIndex(e=>e<=p.a);if(i<0)i=lanes.length;lanes[i]=p.b;return i});
+      return g.map((p,i)=>`<div class="block${day.some(o=>o!==p&&clash(o,p))?' bad':''}" draggable="true" data-id="${esc(p.id)}" title="${esc(p.s)}, section ${p.n}, ${when(p)}"
+        style="--c:${p.color};${place(p)};left:${lane[i]/lanes.length*100}%;width:${100/lanes.length}%">
+        <span class="name" dir="auto">${esc(p.s)}</span>${hm(p.a)}–${hm(p.b)}<br>§${p.n} ${p.r?bdi(p.r):p.m}
+        <button aria-label="Remove ${esc(p.s)}">×</button></div>`).join('');
+    }).join('')}</div>`;
+  });
+  $('#grid').innerHTML=`<div class="hours">${Array.from({length:12},(_,i)=>`<span style="top:calc(var(--hour)*${i})">${hm(START+i*60)}</span>`).join('')}</div>`+cols.join('');
+
+  const free=picks.filter(p=>!p.d.length);
+  $('#untimed').innerHTML=free.length?'No fixed time:'+free.map(p=>`<button data-rm="${esc(p.id)}" style="--c:${p.color}">${bdi(p.s)} ×</button>`).join(''):'';
+
+  const pairs=picks.flatMap((x,i)=>picks.slice(i+1).filter(y=>clash(x,y)).map(y=>[x,y]));
+  $('#alerts').innerHTML=pairs.map(([x,y])=>`<div><span><b>Time clash</b> on ${sharedDays(x,y).map(d=>DAYS[d]).join(', ')}, ${hm(Math.max(x.a,y.a))}–${hm(Math.min(x.b,y.b))}: ${bdi(x.s)} and ${bdi(y.s)}</span>
+    ${[x,y].map(p=>`<button class="btn" data-rm="${esc(p.id)}">Remove ${bdi(p.s)}</button>`).join('')}</div>`).join('');
+
+  const hours=picks.reduce((n,p)=>n+credits(p),0);
+  $('#sum').textContent=picks.length?`${picks.length} ${picks.length>1?'subjects':'subject'}, ${hours} credit ${hours>1?'hours':'hour'}, ${pairs.length?pairs.length+(pairs.length>1?' clashes':' clash'):'no clashes'}`:'0 credit hours';
+}
+
+document.addEventListener('click',e=>{
+  const rm=e.target.closest('[data-rm]'), x=e.target.closest('.block button'), sec=e.target.closest('.sec');
+  if(rm)remove(rm.dataset.rm);
+  else if(x)remove(x.parentElement.dataset.id);
+  else if(sec)picks.some(p=>p.id===sec.dataset.id)?remove(sec.dataset.id):add(sec.dataset.id);
+});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.sec')){e.preventDefault();e.target.click()}
+});
+
+let drag=null; // {id, fromGrid}
+document.addEventListener('dragstart',e=>{
+  const el=e.target.closest?.('.sec,.block'); if(!el)return;
+  drag={id:el.dataset.id,fromGrid:el.matches('.block')};
+  e.dataTransfer.setData('text/plain',drag.id);
+  if(drag.fromGrid)return;
+  const x=byId.get(drag.id), bad=hits(x).length, color=colorFor(x);
+  // deferred: Chrome can cancel a drag if the page changes inside dragstart
+  setTimeout(()=>{if(!drag)return;x.d.forEach(d=>$('#grid').children[d+1].insertAdjacentHTML('beforeend',
+    `<div class="block ghost${bad?' bad':''}" style="--c:${color};${place(x)};left:0;width:100%"><span class="name" dir="auto">${esc(x.s)}</span>${bad?'Clashes':hm(x.a)+'–'+hm(x.b)}</div>`))});
+});
+function endDrag(){drag=null;document.querySelectorAll('.ghost').forEach(g=>g.remove());document.querySelectorAll('.drop').forEach(z=>z.classList.remove('drop'))}
+document.addEventListener('dragend',endDrag);
+for(const [zone,fromGrid,act] of [[$('#board'),false,add],[$('#side'),true,remove]]){
+  zone.addEventListener('dragover',e=>{if(drag?.fromGrid===fromGrid){e.preventDefault();zone.classList.add('drop')}});
+  zone.addEventListener('dragleave',e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('drop')});
+  zone.addEventListener('drop',e=>{if(drag?.fromGrid!==fromGrid)return;e.preventDefault();const id=drag.id;endDrag();act(id)});
+}
+$('#q').addEventListener('input',renderList);
+$('#clear').addEventListener('click',()=>{if(picks.length&&confirm('Remove every subject from your week?')){picks.forEach(p=>delete p.color);picks=[];render()}});
+render();
+</script>
+</body>
+</html>
