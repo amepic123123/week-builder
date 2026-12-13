@@ -6,7 +6,7 @@
 <title>Week builder</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..700&display=swap">
 <style>
-:root{--bg:#e8ecf3;--sheet:#fff;--ink:#17213a;--soft:#5a6480;--line:#d5dbe8;--blue:#2247d6;--red:#c8102e;--hour:64px}
+:root{--bg:#e8ecf3;--sheet:#fff;--ink:#17213a;--soft:#5a6480;--line:#d5dbe8;--blue:#2247d6;--red:#c8102e;--hour:76px}
 *{box-sizing:border-box;margin:0}
 body{font:14px/1.45 "Readex Pro",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:340px minmax(0,1fr);height:100vh}
 button,input{font:inherit;color:inherit}
@@ -53,6 +53,7 @@ h1{white-space:nowrap;font-size:28px;font-weight:700;letter-spacing:-.01em;flex:
   background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px var(--hour))}
 .block{position:absolute;overflow:hidden;border:1.5px solid var(--ink);border-radius:4px;background:var(--c);padding:3px 6px;font-size:12px;line-height:1.3;cursor:grab}
 .block .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;padding-right:14px;text-align:start}
+.block .prof{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
 .block button{position:absolute;top:1px;right:2px;border:0;background:none;font-size:16px;line-height:1;padding:2px 4px}
 .block.bad,.ghost.bad{border:2.5px solid var(--red);background:repeating-linear-gradient(135deg,transparent 0 7px,rgb(200 16 46/.28) 7px 11px),var(--c)}
 .ghost{border-style:dashed;opacity:.85;pointer-events:none;z-index:2}
@@ -170,9 +171,9 @@ function render(){
     return `<div class="col">${groups.map(g=>{
       const lanes=[];
       const lane=g.map(p=>{let i=lanes.findIndex(e=>e<=p.a);if(i<0)i=lanes.length;lanes[i]=p.b;return i});
-      return g.map((p,i)=>`<div class="block${day.some(o=>o!==p&&clash(o,p))?' bad':''}" draggable="true" data-id="${esc(p.id)}" title="${esc(p.s)}, section ${p.n}, ${when(p)}"
+      return g.map((p,i)=>`<div class="block${day.some(o=>o!==p&&clash(o,p))?' bad':''}" draggable="true" data-id="${esc(p.id)}" title="${esc(p.s)}, section ${p.n}, ${when(p)}${p.t?', '+esc(p.t):''}"
         style="--c:${p.color};${place(p)};left:${lane[i]/lanes.length*100}%;width:${100/lanes.length}%">
-        <span class="name" dir="auto">${esc(p.s)}</span>${hm(p.a)}–${hm(p.b)}<br>§${p.n} ${p.r?bdi(p.r):p.m}
+        <span class="name" dir="auto">${esc(p.s)}</span>${p.t?`<span class="prof" dir="auto">${esc(p.t)}</span>`:''}${hm(p.a)}–${hm(p.b)}<br>§${p.n} ${p.r?bdi(p.r):p.m}
         <button aria-label="Remove ${esc(p.s)}">×</button></div>`).join('');
     }).join('')}</div>`;
   });
